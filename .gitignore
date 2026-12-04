@@ -1,0 +1,13 @@
+# SECURITY: never commit secrets. The real .env holds the user's TypeSafe API key.
+.env
+.env.*
+!.env.example
+
+# Private research that produced this plugin — not part of the shipped code.
+research_notes/
+reports/
+
+node_modules/
+*.log
+.DS_Store
+coverage/

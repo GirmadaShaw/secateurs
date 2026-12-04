@@ -1,0 +1,27 @@
+{
+  "description": "Secateurs hooks. SessionStart: load a signed clean-context handoff once after /clear or a new session. PreCompact: feed signed pruning instructions to /compact. UserPromptSubmit: optional live tangent warning (off unless SECATEURS_NUDGE=true). All three fail open and never block.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/secateurs.mjs\" hook session-start", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/secateurs.mjs\" hook pre-compact", "timeout": 10 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/secateurs.mjs\" hook user-prompt", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "secateurs",
+  "description": "Secateurs: detect context drift in Claude Code sessions and prune it.",
+  "owner": {
+    "name": "GirmadaShaw",
+    "url": "https://github.com/GirmadaShaw"
+  },
+  "plugins": [
+    {
+      "name": "secateurs",
+      "source": "./",
+      "description": "Detect context drift in Claude Code sessions and prune it, so your real working context stays intact."
+    }
+  ]
+}

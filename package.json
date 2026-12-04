@@ -1,0 +1,22 @@
+{
+  "name": "secateurs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Detect context drift in Claude Code sessions and prune it, so your real working context stays intact.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node20 --legal-comments=none --outfile=dist/secateurs.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

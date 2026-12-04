@@ -1,0 +1,27 @@
+{
+  "name": "secateurs",
+  "version": "0.1.0",
+  "description": "Detect context drift in your Claude Code sessions and prune it, so your real working context stays intact — better model focus, fewer wasted tokens.",
+  "author": {
+    "name": "GirmadaShaw",
+    "url": "https://github.com/GirmadaShaw"
+  },
+  "homepage": "https://github.com/GirmadaShaw/secateurs",
+  "repository": "https://github.com/GirmadaShaw/secateurs",
+  "license": "MIT",
+  "keywords": [
+    "context",
+    "drift",
+    "session",
+    "prune",
+    "tokens",
+    "visualization",
+    "productivity"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "network": {
+    "hosts": [
+      "api.typesafe.ai"
+    ]
+  }
+}
