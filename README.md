@@ -2,12 +2,13 @@
 
 **Secateurs detects context drift in your Claude Code sessions and lets you prune it, so your real working context stays intact.**
 
-Long sessions wander. You start on "add pagination to the users API", then ask about a logo, then a CSS colour, then come back. Every one of those detours stays in Claude's context and is re-read on every later request. Secateurs shows a session as a tree:
+Long sessions wander. You start on "add pagination to the users API", then ask about a logo, then a CSS colour, then come back. Every one of those detours stays in Claude's context and is re-read on every later request. Secateurs draws a session as a line of dots, one dot per prompt:
 
-- The **trunk** is the work you set out to do.
-- Each **branch** is a detour. Secateurs names the exact prompt that started it and shows how many tokens it is costing you.
+- The straight line (the **trunk**) is the work you set out to do.
+- Where the context drifted, a **branch** peels off the line from the last on-topic prompt and carries the drifted prompts. Secateurs shows how many tokens each branch is costing you.
+- **Click any dot** to read the prompt you sent and get its id.
 
-You then **snip** the branch, and Claude carries on with only the context that matters.
+You then **snip** a whole branch (`b1`) or a single prompt (`p7`), and Claude carries on with only the context that matters.
 
 Why it matters:
 
@@ -23,19 +24,23 @@ Why it matters:
 /plugin install secateurs@secateurs
 ```
 
-Requires Node.js 22.6 or newer on your PATH. Secateurs has no runtime dependencies, and nothing is downloaded at install time.
+Restart Claude Code after installing. Requires Node.js 22.6 or newer on your PATH. Secateurs has no runtime dependencies, and nothing is downloaded at install time.
+
+It works straight away with no setup. `/secateurs:setup` is only needed to turn on Jev, the optional smarter detector (see below).
 
 ## Use
 
 | Command | What it does |
 |---|---|
-| `/secateurs:map` | Maps the current session. Prints a text tree and opens a private HTML drift map. |
+| `/secateurs:map` | Maps the current session. Prints a short summary and opens the drift map in your browser. |
 | `/secateurs:map <session-id>` | Maps another session (`latest` = newest in this folder). |
 | `/secateurs:map --preview` | Shows **exactly** what would be sent to Jev. Sends nothing. |
-| `/secateurs:snip b2` | Prunes branch `b2` using the route the map recommends. |
+| `/secateurs:snip b2` | Prunes the whole branch `b2` using the route the map recommends. |
+| `/secateurs:snip p7` | Prunes only prompt #7. Click a dot on the map to see each prompt's id. |
 | `/secateurs:snip b2 compact` | Drops the branch at your next `/compact` and keeps later work word for word. |
 | `/secateurs:snip b2 rewind` | Tells you which prompt to pick in `/rewind`. Best for a detour at the end. |
 | `/secateurs:snip b2 handoff` | Prepares a clean context that is loaded once after `/clear`. Best when the branch was really a new task. |
+| `/secateurs:setup` | Creates your settings file in the right folder and explains how to turn on Jev. |
 | `/secateurs:sweep` | Deletes everything Secateurs stored. |
 
 Secateurs **never edits your transcript files.** Pruning uses Claude Code's own `/rewind`, `/compact` and session-start features. Pruning removes a branch from *context*, not the file changes it made, so check `git diff` if a detour edited code.
@@ -45,11 +50,26 @@ Secateurs **never edits your transcript files.** Pruning uses Claude Code's own 
 Each prompt is compared with the session's goal (its title plus the first prompt) and with the prompts just before it:
 
 - **With Jev (recommended).** [Jev](https://docs.typesafe.ai) is TypeSafe AI's "System One" decision model. It returns typed, calibrated answers instead of text. For each prompt it answers three questions: *How does this relate to the goal?* (continues / subtask / correction / tangent / new task), *Does it pull the work off its goal?* and *Is it a follow-up to the previous prompt?* The follow-up question lets a branch span several prompts. Because Jev produces no prose, text hidden in a transcript can at most skew a label; it can't make the plugin do anything.
-- **Without Jev.** A local heuristic uses word overlap with the goal, the files touched, git-branch and folder switches, and phrases like "unrelated" or "btw". It is fully offline and deliberately conservative.
+- **Without Jev (the default).** A local heuristic compares words: a prompt that brings in a new topic and shares nothing with the goal or with anything said on the trunk so far is flagged, as are files outside the trunk, git-branch and folder switches, and openers like "unrelated" or "btw". It is fully offline. It compares words, not meaning, so a vague follow-up such as "and their salaries?" can be missed. Jev catches those.
 
 ## Configure (`.env`)
 
-Copy `.env.example` to `.env` and fill in your values. For an installed plugin, put `.env` in the plugin's data folder (`~/.claude/plugins/data/<plugin-id>/.env`), which survives updates. For local development, put it in the repo root (it is git-ignored).
+You only need this to turn on Jev. Run **`/secateurs:setup`**: it creates the file for you and prints its location, which for the marketplace install is:
+
+```
+~/.claude/plugins/data/secateurs-secateurs/.env
+```
+
+(On Windows: `C:\Users\<you>\.claude\plugins\data\secateurs-secateurs\.env`.) Open it in any text editor and set these two lines:
+
+```
+TYPESAFE_API_KEY=<your key from https://console.typesafe.ai/keys>
+SECATEURS_SEND_TO_JEV=true
+```
+
+The second line is your consent. Until it says exactly `true`, nothing leaves your computer. The file lives in the plugin's data folder, so it survives plugin updates. For local development, put `.env` in the repo root instead (it is git-ignored).
+
+All settings:
 
 ```
 TYPESAFE_API_KEY=            # from https://console.typesafe.ai/keys

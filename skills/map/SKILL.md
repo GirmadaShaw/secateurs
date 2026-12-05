@@ -24,4 +24,4 @@ node "${CLAUDE_PLUGIN_ROOT}/dist/secateurs.mjs" map --session "${CLAUDE_SESSION_
 - If the user passed `--preview`, append `--preview`. This prints exactly what would be sent to Jev without sending anything.
 - Only pass arguments that are a UUID, `latest` or `--preview`. Ignore anything else.
 
-Then show the printed text tree to the user as-is and give them the map file path. In one or two sentences, explain that each ✂ branch can be pruned with `/secateurs:snip <id>`, using the route the map recommends. Do not repeat the prompts in full. Do not offer to edit transcript files.
+Then show the printed text tree to the user as-is and give them the map file path. In one or two sentences, explain that the map opened in their browser shows the session as a line of dots, one per prompt; clicking a dot shows that prompt and its id. A whole ✂ branch is pruned with `/secateurs:snip b1`, a single prompt with `/secateurs:snip p7`. Do not repeat the prompts in full. Do not offer to edit transcript files.

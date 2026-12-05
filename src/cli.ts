@@ -3,7 +3,8 @@
  *
  * What: a small sub-command router, bundled to dist/secateurs.mjs.
  *   map   [session|latest] [--preview] [--no-open]   detect drift, write + open the map
- *   snip  <b1> [b2…] [rewind|compact|handoff]         prune branch(es) from context
+ *   snip  <b1|p7> […] [rewind|compact|handoff]        prune branch(es) or single prompts
+ *   setup                                            create the .env settings file
  *   list                                             recent sessions for this folder
  *   sweep                                            delete everything Secateurs stored
  *   hook  session-start | pre-compact | user-prompt  called by hooks/hooks.json
@@ -24,10 +25,10 @@ import { isAbsolute, join, sep } from "node:path";
 import { loadConfig, type Config } from "./env.ts";
 import { createJevClient } from "./jev.ts";
 import { judgeSession, previewPayloads, QUESTIONS, buildState, fromJev, sessionGoal } from "./judge.ts";
-import { dataSubdir, findProjectDir, isUuid, listSessionFiles, projectsDir, resolveSession } from "./paths.ts";
+import { dataDir, dataSubdir, findProjectDir, isUuid, listSessionFiles, pluginRoot, projectsDir, resolveSession } from "./paths.ts";
 import { renderHtml, renderText } from "./render.ts";
 import { readVerified } from "./signed.ts";
-import { handoffPath, snip, steerPath } from "./snip.ts";
+import { findTarget, handoffPath, snip, steerPath } from "./snip.ts";
 import { enforceRetention, sweepAll, writePrivate } from "./store.ts";
 import { computeSignals, words } from "./signals.ts";
 import { parseTranscriptFile, type Session } from "./transcript.ts";
@@ -86,6 +87,8 @@ async function main(argv: string[]): Promise<number> {
       return cmdSnip(a, cwd);
     case "list":
       return cmdList(cwd);
+    case "setup":
+      return cmdSetup();
     case "sweep": {
       const removed = sweepAll();
       out(removed.length ? `🧹 Removed: ${removed.join(", ")}. Your .env was kept.` : "Nothing to remove.");
@@ -94,7 +97,7 @@ async function main(argv: string[]): Promise<number> {
     case "hook":
       return cmdHook(a.pos[0] ?? "");
     default:
-      out("Usage: secateurs map|snip|list|sweep|hook  (see README)");
+      out("Usage: secateurs map|snip|setup|list|sweep|hook  (see README)");
       return a.cmd === "help" ? 0 : 1;
   }
 }
@@ -142,10 +145,10 @@ async function cmdMap(a: Args, cwd: string): Promise<number> {
 
 /** /secateurs:snip — prune one or more branches via a supported route. */
 function cmdSnip(a: Args, cwd: string): number {
-  const ids = a.pos.filter((p) => /^b\d+$/.test(p));
+  const ids = a.pos.filter((p) => /^[bp]\d+$/.test(p));
   const routeArg = a.pos.find((p) => ["rewind", "compact", "handoff"].includes(p)) as SnipRoute | undefined;
   if (!ids.length) {
-    out("Usage: /secateurs:snip <branch-id> [rewind|compact|handoff]   e.g. /secateurs:snip b2 compact");
+    out("Usage: /secateurs:snip <id> [rewind|compact|handoff]   e.g. /secateurs:snip b2 (a whole branch) or /secateurs:snip p7 (one prompt)");
     return 1;
   }
   const file = resolveSession(typeof a.flags.session === "string" && !a.flags.session.includes("${") ? a.flags.session : "latest", cwd);
@@ -155,8 +158,52 @@ function cmdSnip(a: Args, cwd: string): number {
     return 1;
   }
   const tree = JSON.parse(readFileSync(mapFile, "utf8")) as DriftTree;
-  const route = routeArg ?? tree.branches.find((b) => b.id === ids[0])?.recommended ?? "compact";
+  const route = routeArg ?? findTarget(tree, ids[0]!).recommended;
   out(snip(tree, ids, route, cwd));
+  return 0;
+}
+
+/**
+ * /secateurs:setup — create the settings file where an installed plugin reads it.
+ * Why: users can't be expected to find ~/.claude/plugins/data/<id>/ and hand-create a
+ * hidden file. This writes it (owner-only), never overwrites an existing one, and says
+ * exactly which two lines turn Jev on. It never asks for or prints the key itself.
+ */
+function cmdSetup(): number {
+  const file = join(dataDir(), ".env");
+  const created = !existsSync(file);
+  if (created) {
+    const tpl = join(pluginRoot(), ".env.example");
+    writePrivate(file, existsSync(tpl) ? readFileSync(tpl, "utf8") : "TYPESAFE_API_KEY=\nSECATEURS_SEND_TO_JEV=false\n");
+  }
+  let status: string;
+  try {
+    const cfg = loadConfig();
+    status = cfg.jevEnabled
+      ? "Jev is ON: drift is judged by meaning, not just shared words."
+      : cfg.hasApiKey
+        ? 'Jev is OFF: your key is set, but SECATEURS_SEND_TO_JEV is not "true", so nothing is sent.'
+        : "Jev is OFF: Secateurs uses the local detector (offline, compares words only).";
+  } catch (e) {
+    status = `⚠ ${(e as Error).message}`;
+  }
+  out(
+    [
+      created ? `✔ Created your settings file:` : `Your settings file already exists (left unchanged):`,
+      `   ${file}`,
+      "",
+      status,
+      "",
+      "Secateurs works without any setup. To turn on Jev, the smarter online detector, open that file and set:",
+      "   TYPESAFE_API_KEY=<your key from https://console.typesafe.ai/keys>",
+      "   SECATEURS_SEND_TO_JEV=true",
+      "The second line is your consent: until it says exactly true, nothing leaves your computer.",
+      "Only redacted prompts and relative file paths are ever sent. /secateurs:map --preview shows exactly what.",
+      process.platform === "win32" ? "" : `Keep the file private: chmod 600 "${file}"`,
+    ]
+      .filter((l, i, a) => l !== "" || a[i - 1] !== "")
+      .join("\n"),
+  );
   return 0;
 }
 

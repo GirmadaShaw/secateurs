@@ -42,20 +42,48 @@ export function handoffPath(cwd: string): string {
   return join(dataSubdir("handoff"), `${h}.json`);
 }
 
-/** Look up a branch id. Ids are validated (b1, b2, …) before use. */
-export function findBranch(tree: DriftTree, id: string): Branch {
-  if (!/^b\d{1,4}$/.test(id)) throw new Error(`Branch id must look like "b1".`);
-  const b = tree.branches.find((x) => x.id === id);
-  if (!b) throw new Error(`No branch ${id} in this map. Run /secateurs:map first.`);
-  return b;
+/**
+ * Look up a prune target: a branch id (`b2`, a whole detour) or a prompt id (`p7`, one
+ * prompt). Ids are validated before use. A prompt id becomes a one-prompt branch, so every
+ * route below works the same for both.
+ */
+export function findTarget(tree: DriftTree, id: string): Branch {
+  if (/^b\d{1,4}$/.test(id)) {
+    const b = tree.branches.find((x) => x.id === id);
+    if (!b) throw new Error(`No branch ${id} in this map. Run /secateurs:map first.`);
+    return b;
+  }
+  if (/^p\d{1,5}$/.test(id)) {
+    const n = Number(id.slice(1));
+    const t = tree.turns.find((x) => x.n === n);
+    if (!t) throw new Error(`No prompt #${n} in this map. Run /secateurs:map first.`);
+    if (n === 1) throw new Error("Prompt #1 sets the session goal and can't be pruned on its own. Use /clear to start over instead.");
+    return {
+      id,
+      start: n,
+      end: n,
+      triggerPrompt: t.prompt,
+      kind: "tangent",
+      label: clip(t.prompt, 80),
+      confidence: 1,
+      source: "heuristic",
+      contextTokens: t.contextTokens,
+      rereadTokens: 0,
+      recommended: n === tree.totals.turns ? "rewind" : "compact",
+    };
+  }
+  throw new Error(`Use a branch id like "b1" or a prompt id like "p7".`);
 }
+
+/** Back-compat name used by older callers. */
+export const findBranch = findTarget;
 
 /**
  * Perform a snip. Returns the message to show the user.
  * The compact/handoff routes write signed files; rewind writes nothing.
  */
 export function snip(tree: DriftTree, branchIds: string[], route: SnipRoute, cwd: string): string {
-  const branches = branchIds.map((id) => findBranch(tree, id));
+  const branches = branchIds.map((id) => findTarget(tree, id));
   switch (route) {
     case "rewind":
       return rewindInstructions(tree, branches);

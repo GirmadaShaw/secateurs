@@ -23,28 +23,72 @@ export interface Signals {
   cwdChanged: boolean;
   /** "no, that's wrong", "revert", "go back" — corrections stay on the trunk, they are not drift. */
   isCorrection: boolean;
-  /** "ok, now…", "also", "unrelated", "quick question" — classic tangent openers. */
+  /** "unrelated", "quick question", "by the way" — explicit tangent openers. */
   tangentCue: boolean;
+  /** "okay, now tell me…" — a weak opener: common in tangents, but also in normal follow-ups. */
+  softCue: boolean;
+  /**
+   * The prompt brings in ≥2 topic words and shares none with the goal or with anything said
+   * on the trunk so far, and touches no trunk files. Set by judge.ts, which owns the trunk.
+   */
+  topicShift: boolean;
 }
 
 const STOP = new Set(
-  "a an the and or but if then else to of in on for with at by from is are was were be been it this that these those i you we they me my our your can could should would will just please also now ok okay so do does did make use using get add fix need want lets let s like how what why when where which there here into out up about all any some more most very".split(
+  (
+    "a an the and or but if then else to of in on for with at by from is are was were be been it this that these those i you we they me my our your can could should would will just please also now ok okay so do does did make use using get add fix need want lets let s like how what why when where which there here into out up about all any some more most very " +
+    // Request verbs and filler. Why: "tell me…" opens on-topic and off-topic prompts alike,
+    // so sharing it with the goal must not count as being on topic.
+    "tell give show see look find know sure think help explain who whom whose whats what's thats that's its it's happening really actually thing things something anything everything way doing done going go got say said yes yeah them their him her his she him one also maybe kind sort bit lot much many okay alright cool great thanks thank"
+  ).split(" "),
+);
+
+/**
+ * Everyday coding words. They carry no topic of their own ("run the tests", "fix the build"),
+ * so they never make a prompt look like a topic shift.
+ */
+const GENERIC = new Set(
+  "test testing run running rerun build builds error errors bug bugs code file files function functions commit push pr branch change changes update updates issue issues work working works again continue next step steps output result results check line lines version same new old first last try start stop".split(
     " ",
   ),
 );
 
 const CORRECTION = /\b(no[,.! ]|nope|wrong|that'?s not|revert|undo|go back|roll ?back|didn'?t work|doesn'?t work|still (?:failing|broken|not)|try again|instead)\b/i;
 const TANGENT = /\b(unrelated|side ?note|quick question|by the way|btw|random(?:ly)?|off[- ]topic|different (?:thing|topic|question)|also,? can you|separately|new task|another thing)\b/i;
+const SOFT = /^\s*(?:ok(?:ay)?|alright|cool|great|thanks|now)\b[\s,.!]*(?:now\b[\s,]*)?(?:tell me|what|who|whats|what's|explain|do\b|give me)/i;
+/** A slash command like `/deep-research` names a tool, not a topic. Paths (`/src/x`) are kept. */
+const SLASH_CMD = /(^|\s)\/[a-z][\w:-]*(?=[\s.,;!?]|$)/gi;
 
-/** Lower-cased content words (stop-words and very short tokens removed). */
+/** Fold a simple plural ("breakers" → "breaker", "tests" → "test"); leaves "class", "is" alone. */
+const singular = (w: string) => (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+
+/** Lower-cased content words (stop-words and very short tokens removed, plurals folded). */
 export function words(text: string): Set<string> {
   return new Set(
     text
       .toLowerCase()
+      .replace(SLASH_CMD, " ")
       .replace(/\[redacted\]/g, " ")
       .split(/[^a-z0-9_]+/)
-      .filter((w) => w.length > 2 && !STOP.has(w)),
+      .filter((w) => w.length > 2 && !STOP.has(w))
+      .map(singular),
   );
+}
+
+/**
+ * Vocabulary of a goal or trunk: its words plus each adjacent pair joined, so the goal
+ * "circuit breaker" also matches a later "circuitbreaker".
+ */
+export function vocab(text: string): Set<string> {
+  const out = words(text);
+  const seq = text.toLowerCase().replace(SLASH_CMD, " ").split(/[^a-z0-9]+/).filter(Boolean).map(singular);
+  for (let i = 1; i < seq.length; i++) if (seq[i - 1]!.length > 2 && seq[i]!.length > 2) out.add(seq[i - 1]! + seq[i]!);
+  return out;
+}
+
+/** Content words that name a topic: no stop-words, no everyday coding words. */
+export function topicWords(text: string): Set<string> {
+  return new Set([...words(text)].filter((w) => !GENERIC.has(w)));
 }
 
 /** Overlap coefficient |A∩B| / min(|A|,|B|). Why not Jaccard: prompts are short and goals long. */
@@ -69,6 +113,8 @@ export function computeSignals(turn: Turn, prev: Turn | undefined, goalWords: Se
     cwdChanged: !!prev && turn.cwd !== prev.cwd,
     isCorrection: CORRECTION.test(turn.prompt),
     tangentCue: TANGENT.test(turn.prompt),
+    softCue: SOFT.test(turn.prompt),
+    topicShift: false,
   };
 }
 
@@ -76,7 +122,7 @@ export function computeSignals(turn: Turn, prev: Turn | undefined, goalWords: Se
  * Minimum heuristic drift score that opens a branch.
  * Why 0.7: low word overlap + new files alone score 0.65 and stay BELOW the bar, because
  * normal sessions move on to new files all the time. Crossing it takes an explicit cue
- * ("unrelated", "btw") or a git-branch/folder switch on top of that.
+ * ("unrelated", "btw"), a git-branch/folder switch, or a clear topic shift on top of that.
  */
 export const HEURISTIC_BAR = 0.7;
 
@@ -92,7 +138,11 @@ export function heuristicDrift(s: Signals): number {
   else if (s.goalOverlap < 0.25) p += 0.15;
   if (s.fileOverlap < 0.2) p += 0.2;
   if (s.tangentCue) p += 0.3;
+  else if (s.softCue) p += 0.15;
+  // A pure-conversation tangent ("who is the president of Tokyo?") touches no files and has
+  // no cue word; without this it could never reach the bar.
+  if (s.topicShift) p += 0.25;
   if (s.branchChanged) p += 0.15;
   if (s.cwdChanged) p += 0.2;
-  return Math.min(0.95, p);
+  return Math.min(0.95, Math.round(p * 100) / 100);
 }

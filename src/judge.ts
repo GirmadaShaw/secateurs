@@ -19,7 +19,7 @@
  */
 import type { Config } from "./env.ts";
 import { type Answers, type JevClient, type Question, MAX_STATE_TOKENS, estimateTokens } from "./jev.ts";
-import { computeSignals, HEURISTIC_BAR, heuristicDrift, overlap, type Signals, words } from "./signals.ts";
+import { computeSignals, HEURISTIC_BAR, heuristicDrift, overlap, type Signals, topicWords, vocab, words } from "./signals.ts";
 import type { Session, Turn } from "./transcript.ts";
 
 export type Relation = "continues" | "subtask" | "correction" | "tangent" | "new_task";
@@ -110,7 +110,7 @@ export interface JudgeOptions {
  */
 export async function judgeSession(s: Session, cfg: Config, opts: JudgeOptions = {}): Promise<{ verdicts: Verdict[]; jevErrors: number }> {
   const goal = sessionGoal(s);
-  const goalWords = words(goal);
+  const goalWords = vocab(goal);
   const heur = heuristicVerdicts(s, goalWords);
   if (!cfg.jevEnabled || !opts.client || s.turns.length === 0) return { verdicts: heur, jevErrors: 0 };
 
@@ -156,15 +156,26 @@ export function fromJev(t: Turn, a: Answers, signals: Signals): Verdict {
  */
 export function heuristicVerdicts(s: Session, goalWords: Set<string>): Verdict[] {
   const trunkFiles = new Set<string>();
+  // Everything said on the trunk so far. Why the whole trunk, not just the goal: a long
+  // session legitimately widens its vocabulary, and a prompt only counts as a topic shift
+  // when it shares nothing with any of it.
+  const trunkWords = new Set(goalWords);
   const out: Verdict[] = [];
   s.turns.forEach((t, i) => {
     const prev = s.turns[i - 1];
     const recent = new Set([...goalWords, ...s.turns.slice(Math.max(0, i - 2), i).flatMap((p) => [...words(p.prompt)])]);
     const sig = computeSignals(t, prev, i === 0 ? words(t.prompt) : recent, trunkFiles);
-    const drift = i === 0 ? 0 : heuristicDrift({ ...sig, goalOverlap: overlap(words(t.prompt), goalWords) });
+    sig.goalOverlap = overlap(words(t.prompt), goalWords);
+    const topic = topicWords(t.prompt);
+    const touchesTrunkFiles = t.files.length > 0 && sig.fileOverlap >= 0.2 && trunkFiles.size > 0;
+    sig.topicShift = i > 0 && topic.size >= 2 && overlap(topic, trunkWords) === 0 && !touchesTrunkFiles;
+    const drift = i === 0 ? 0 : heuristicDrift(sig);
     const followsPrev = prev ? (overlap(words(t.prompt), words(prev.prompt)) >= 0.3 ? 0.8 : 0.2) : 0;
     const relation: Relation = sig.isCorrection ? "correction" : drift >= HEURISTIC_BAR ? "tangent" : "continues";
-    if (drift < HEURISTIC_BAR) t.files.forEach((f) => trunkFiles.add(f));
+    if (drift < HEURISTIC_BAR) {
+      t.files.forEach((f) => trunkFiles.add(f));
+      vocab(t.prompt).forEach((w) => trunkWords.add(w));
+    }
     out.push({ n: t.n, relation, confidence: relation === "tangent" ? drift : 1 - drift, drift, followsPrev, source: "heuristic", signals: sig });
   });
   return out;

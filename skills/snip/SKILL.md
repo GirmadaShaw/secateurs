@@ -1,7 +1,7 @@
 ---
 name: snip
-description: Prune a drift branch found by /secateurs:map from the working context so the session's real context stays intact. Routes are rewind, compact or handoff.
-argument-hint: "<branch-id…> [rewind|compact|handoff]"
+description: Prune a drift branch (b2) or a single prompt (p7) found by /secateurs:map from the working context so the session's real context stays intact. Routes are rewind, compact or handoff.
+argument-hint: "<b2|p7…> [rewind|compact|handoff]"
 disable-model-invocation: true
 allowed-tools: Bash(node:*)
 ---
@@ -15,7 +15,7 @@ Why this skill exists: it is the "prune" half of Secateurs. It never edits trans
 
 The user's arguments are: `$ARGUMENTS`
 
-Keep only the tokens that look like a branch id (`b` followed by digits, e.g. `b2`) or one of the words `rewind`, `compact`, `handoff`. Drop everything else. If no branch id remains, ask the user which branch to prune and suggest running `/secateurs:map` first.
+Keep only the tokens that look like a branch id (`b` followed by digits, e.g. `b2`), a prompt id (`p` followed by digits, e.g. `p7`), or one of the words `rewind`, `compact`, `handoff`. Drop everything else. If no id remains, ask the user what to prune and suggest running `/secateurs:map` first: clicking a dot on the map shows each prompt's id.
 
 Run this command with the Bash tool, putting the kept tokens where `<ARGS>` is:
 
