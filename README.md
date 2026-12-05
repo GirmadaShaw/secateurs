@@ -1,20 +1,39 @@
 # secateurs
 
-**Secateurs detects context drift in your Claude Code sessions and lets you prune it, so your real working context stays intact.**
+**`/rewind` is the scalpel. Secateurs is the X-ray: it shows where your Claude Code session drifted, and cuts out detours `/rewind` can't remove without losing the good work after them.**
 
-Long sessions wander. You start on "add pagination to the users API", then ask about a logo, then a CSS colour, then come back. Every one of those detours stays in Claude's context and is re-read on every later request. Secateurs draws a session as a line of dots, one dot per prompt:
+Long sessions wander. You start on "add pagination to the users API", ask about a logo halfway through, then get back to work. That detour stays in Claude's context and is re-read on every later request. You rarely notice it, and when you do, `/rewind` can only cut off everything from that point on, including the work you did after it.
+
+Secateurs draws the session as a line of dots, one per prompt:
 
 - The straight line (the **trunk**) is the work you set out to do.
-- Where the context drifted, a **branch** peels off the line from the last on-topic prompt and carries the drifted prompts. Secateurs shows how many tokens each branch is costing you.
-- A detour can drift again: that becomes a **sub-branch**, one lane lower. Returning to the detour's topic rejoins it.
-- **Click any dot** to read the prompt you sent and get its id. The map has light, dark and auto themes and a plain list view of every prompt.
+- Where the context drifted, a **branch** peels off the line from the last on-topic prompt, with the tokens it is costing you.
+- A detour that drifts again becomes a **sub-branch**, one lane lower.
+- **Click any dot** to read the prompt you sent and copy the command that prunes it.
 
-You then **snip** a whole branch (`b1`) or a single prompt (`p7`), and Claude carries on with only the context that matters.
+Then you **snip** a whole detour (`b1`) or a single prompt (`p7`), and Claude carries on with only the context that matters.
+
+## Why not just `/rewind`?
+
+Secateurs uses `/rewind` itself when that is the right cut. It adds what `/rewind` doesn't do:
+
+| | `/rewind` | Secateurs |
+|---|---|---|
+| Finds where you drifted | No: you have to notice, and remember the prompt | Yes: every detour on one map, nested ones included |
+| Shows what a detour costs | No | Tokens it holds and how often it has been re-read |
+| Removes a detour at the **end** of a session | Yes | Yes, by telling you exactly which prompt to rewind to |
+| Removes a detour in the **middle**, keeping later work | No: it drops everything after the point you pick | Yes: the next `/compact` is told to leave the detour out and keep the rest |
+| Moves on cleanly when a detour was really a new task | No | `handoff` loads only the on-goal work into a fresh session after `/clear` |
+
+Honest limits:
+
+- For a detour at the very end, Secateurs mostly saves you finding it; the cut itself is a plain `/rewind`.
+- Claude Code has no supported way to delete single turns, and Secateurs never edits your transcript files. So a cut in the middle goes through `/compact`: the detour is left out of the summary, but the work you keep is summarised too, not kept word for word. Think of it as guided compaction, not surgery.
 
 Why it matters:
 
-- **Model understanding.** Related-but-abandoned tangents distract a model more than unrelated noise ([Chroma, *Context Rot*](https://research.trychroma.com/context-rot)). Pruning them keeps Claude focused on your actual goal.
-- **Tokens.** A drifted turn costs tokens on every request until it's gone. Removing it cuts cost and frees context-window space for real work.
+- **Model focus.** Related-but-abandoned tangents distract a model more than unrelated noise ([Chroma, *Context Rot*](https://research.trychroma.com/context-rot)).
+- **Tokens.** A drifted turn costs tokens on every request until it's gone.
 
 > Not affiliated with Anthropic or TypeSafe AI. "Claude" and "Claude Code" are trademarks of Anthropic.
 

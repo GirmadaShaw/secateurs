@@ -1,8 +1,8 @@
 {
   "name": "secateurs",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
-  "description": "Detect context drift in Claude Code sessions and prune it, so your real working context stays intact.",
+  "description": "See where your Claude Code session drifted and prune the detours, including ones in the middle that /rewind can't remove without losing later work.",
   "type": "module",
   "license": "MIT",
   "engines": {

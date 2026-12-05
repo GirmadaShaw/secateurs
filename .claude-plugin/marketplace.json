@@ -1,6 +1,6 @@
 {
   "name": "secateurs",
-  "description": "Secateurs: detect context drift in Claude Code sessions and prune it.",
+  "description": "Secateurs: an X-ray for context drift in Claude Code sessions, and the cuts /rewind can't make.",
   "owner": {
     "name": "GirmadaShaw",
     "url": "https://github.com/GirmadaShaw"
@@ -9,7 +9,7 @@
     {
       "name": "secateurs",
       "source": "./",
-      "description": "Detect context drift in Claude Code sessions and prune it, so your real working context stays intact."
+      "description": "See where your Claude Code session drifted and prune the detours, including ones in the middle that /rewind can't remove without losing later work."
     }
   ]
 }
