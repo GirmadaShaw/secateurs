@@ -6,7 +6,8 @@ Long sessions wander. You start on "add pagination to the users API", then ask a
 
 - The straight line (the **trunk**) is the work you set out to do.
 - Where the context drifted, a **branch** peels off the line from the last on-topic prompt and carries the drifted prompts. Secateurs shows how many tokens each branch is costing you.
-- **Click any dot** to read the prompt you sent and get its id.
+- A detour can drift again: that becomes a **sub-branch**, one lane lower. Returning to the detour's topic rejoins it.
+- **Click any dot** to read the prompt you sent and get its id. The map has light, dark and auto themes and a plain list view of every prompt.
 
 You then **snip** a whole branch (`b1`) or a single prompt (`p7`), and Claude carries on with only the context that matters.
 

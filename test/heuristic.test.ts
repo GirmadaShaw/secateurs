@@ -73,3 +73,25 @@ test("a single prompt can be pruned by its id; the goal prompt can't", async () 
   assert.throws(() => findTarget(tree, "p99"), /No prompt #99/);
   assert.throws(() => findTarget(tree, "x1; rm -rf"), /branch id like/);
 });
+
+test("a detour that drifts again becomes a sub-branch; returning to its topic rejoins it", async () => {
+  const tree = await mapOf((b) => {
+    b.turn("Add pagination to the users API endpoint", "src/api/users.ts");
+    b.turn("unrelated: plan a weekend trip to lisbon portugal"); // #2 b1
+    b.turn("which lisbon neighbourhoods have the best food"); // #3 b1
+    b.turn("by the way explain how sourdough starter fermentation works"); // #4 b2 ⊂ b1
+    b.turn("book lisbon hotels near alfama"); // #5 back in b1
+    b.turn("Handle the empty page case for the users endpoint", "src/api/users.ts"); // trunk
+  });
+  const [b1, b2] = tree.branches;
+  assert.equal(tree.branches.length, 2);
+  assert.equal(b1!.parent, undefined);
+  assert.deepEqual([b1!.start, b1!.end, b1!.forkFrom], [2, 5, 1]);
+  assert.deepEqual(b1!.own, [2, 3, 5]);
+  assert.equal(b2!.parent, "b1");
+  assert.equal(b2!.depth, 2);
+  assert.equal(b2!.forkFrom, 3, "drifted from the last b1 prompt before it");
+  assert.deepEqual(b2!.own, [4]);
+  assert.ok(!tree.turns[5]!.branch, "#6 is back on the trunk");
+  assert.equal(tree.totals.driftTokens, b1!.contextTokens, "a sub-branch isn't counted twice");
+});

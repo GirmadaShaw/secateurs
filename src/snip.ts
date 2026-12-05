@@ -58,8 +58,13 @@ export function findTarget(tree: DriftTree, id: string): Branch {
     const t = tree.turns.find((x) => x.n === n);
     if (!t) throw new Error(`No prompt #${n} in this map. Run /secateurs:map first.`);
     if (n === 1) throw new Error("Prompt #1 sets the session goal and can't be pruned on its own. Use /clear to start over instead.");
+    const home = tree.branches.find((x) => x.own.includes(n));
     return {
       id,
+      parent: home?.id,
+      depth: home ? home.depth : 0,
+      forkFrom: n - 1,
+      own: [n],
       start: n,
       end: n,
       triggerPrompt: t.prompt,
