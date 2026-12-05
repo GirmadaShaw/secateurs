@@ -12,7 +12,7 @@
  *       `console.log(config)` or an error dump can never print it.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { dataDir, pluginRoot } from "./paths.ts";
@@ -70,6 +70,15 @@ export function parseDotenv(text: string): Partial<Record<Key, string>> {
   return out;
 }
 
+/** Resolve to the canonical long path (expands 8.3 short names and links); falls back to resolve(). */
+function realPath(p: string): string {
+  try {
+    return realpathSync.native(p);
+  } catch {
+    return resolve(p);
+  }
+}
+
 /**
  * Refuse a `.env` that could expose the key.
  * SECURITY:
@@ -85,14 +94,17 @@ export function assertEnvFileSafe(file: string): void {
       throw new Error(`${file} is readable by other users. Run: chmod 600 "${file}"`);
     }
   } else {
-    const home = resolve(homedir()).toLowerCase() + sep;
-    if (!resolve(file).toLowerCase().startsWith(home)) {
+    // Compare real long paths: the same folder can be spelled with 8.3 short names
+    // (C:\Users\RUNNER~1\...) or through a junction, which a string compare would reject.
+    const home = realPath(homedir()).toLowerCase() + sep;
+    if (!realPath(file).toLowerCase().startsWith(home)) {
       throw new Error(`${file} must be inside your user profile folder.`);
     }
   }
   try {
     // check-ignore exits 0 = ignored, 1 = NOT ignored, 128 = not a git repo.
-    execFileSync("git", ["check-ignore", "-q", file], { cwd: dirname(file), stdio: "ignore", timeout: 3000 });
+    const real = realPath(file);
+    execFileSync("git", ["check-ignore", "-q", real], { cwd: dirname(real), stdio: "ignore", timeout: 3000 });
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status === 1) {

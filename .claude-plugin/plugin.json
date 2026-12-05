@@ -1,6 +1,6 @@
 {
   "name": "secateurs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Detect context drift in your Claude Code sessions and prune it, so your real working context stays intact — better model focus, fewer wasted tokens.",
   "author": {
     "name": "GirmadaShaw",

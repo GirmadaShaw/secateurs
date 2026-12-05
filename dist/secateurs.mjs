@@ -93,12 +93,12 @@ var init_redact = __esm({
 
 // src/cli.ts
 import { spawn } from "node:child_process";
-import { existsSync as existsSync6, readFileSync as readFileSync5, realpathSync as realpathSync2 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync5, realpathSync as realpathSync3 } from "node:fs";
 import { isAbsolute as isAbsolute2, join as join7, sep as sep4 } from "node:path";
 
 // src/env.ts
 import { execFileSync } from "node:child_process";
-import { existsSync as existsSync2, readFileSync, statSync as statSync2 } from "node:fs";
+import { existsSync as existsSync2, readFileSync, realpathSync as realpathSync2, statSync as statSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname2, join as join2, resolve as resolve2, sep as sep2 } from "node:path";
 
@@ -239,6 +239,13 @@ function parseDotenv(text) {
   }
   return out2;
 }
+function realPath(p) {
+  try {
+    return realpathSync2.native(p);
+  } catch {
+    return resolve2(p);
+  }
+}
 function assertEnvFileSafe(file) {
   const st = statSync2(file);
   if (process.platform !== "win32") {
@@ -246,13 +253,14 @@ function assertEnvFileSafe(file) {
       throw new Error(`${file} is readable by other users. Run: chmod 600 "${file}"`);
     }
   } else {
-    const home = resolve2(homedir2()).toLowerCase() + sep2;
-    if (!resolve2(file).toLowerCase().startsWith(home)) {
+    const home = realPath(homedir2()).toLowerCase() + sep2;
+    if (!realPath(file).toLowerCase().startsWith(home)) {
       throw new Error(`${file} must be inside your user profile folder.`);
     }
   }
   try {
-    execFileSync("git", ["check-ignore", "-q", file], { cwd: dirname2(file), stdio: "ignore", timeout: 3e3 });
+    const real = realPath(file);
+    execFileSync("git", ["check-ignore", "-q", real], { cwd: dirname2(real), stdio: "ignore", timeout: 3e3 });
   } catch (e) {
     const status = e.status;
     if (status === 1) {
@@ -1252,8 +1260,8 @@ async function hookUserPrompt(input, cwd) {
 }
 function confinedTranscript(p) {
   try {
-    const real = realpathSync2(p);
-    return real.startsWith(realpathSync2(projectsDir()) + sep4) && real.endsWith(".jsonl") ? real : void 0;
+    const real = realpathSync3(p);
+    return real.startsWith(realpathSync3(projectsDir()) + sep4) && real.endsWith(".jsonl") ? real : void 0;
   } catch {
     return void 0;
   }
