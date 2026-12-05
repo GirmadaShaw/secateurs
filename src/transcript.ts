@@ -44,6 +44,7 @@ export interface Turn {
   contextTokens: number;
 }
 
+/** Where Claude Code compacted the context; shown on the map and stops the re-read count. */
 export interface Compaction {
   /** The compaction happened just before this turn number. */
   beforeTurn: number;
@@ -51,6 +52,7 @@ export interface Compaction {
   postTokens?: number;
 }
 
+/** A prompt the user rewound away from: not part of the conversation, but recorded so the map is honest. */
 export interface Fork {
   /** User rewound to just before this turn and took a different path. */
   atTurn: number;
@@ -58,6 +60,7 @@ export interface Fork {
   abandoned: string[];
 }
 
+/** A parsed, redacted session: the only input every later module works on. */
 export interface Session {
   id: string;
   title?: string;

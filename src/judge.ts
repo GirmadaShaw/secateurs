@@ -22,9 +22,12 @@ import { type Answers, type JevClient, type Question, MAX_STATE_TOKENS, estimate
 import { computeSignals, HEURISTIC_BAR, heuristicDrift, overlap, type Signals, topicWords, vocab, words } from "./signals.ts";
 import type { Session, Turn } from "./transcript.ts";
 
+/** How a prompt relates to the goal. Mirrors the criteria of the `relation` question below. */
 export type Relation = "continues" | "subtask" | "correction" | "tangent" | "new_task";
+/** Relations that keep work on the goal; anything else can be drift. */
 export const ON_GOAL: ReadonlySet<Relation> = new Set(["continues", "subtask", "correction"]);
 
+/** The detector's judgement for one prompt. Same shape from Jev and the offline heuristic, so tree.ts needn't care which. */
 export interface Verdict {
   n: number;
   relation: Relation;
@@ -97,6 +100,7 @@ export function buildState(s: Session, i: number, goal: string): Record<string, 
   return state;
 }
 
+/** Injection points for tests and progress output. */
 export interface JudgeOptions {
   client?: JevClient;
   concurrency?: number;

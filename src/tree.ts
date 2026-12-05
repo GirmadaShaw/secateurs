@@ -1,9 +1,9 @@
 /**
  * tree.ts — turns per-prompt verdicts into a trunk with drift branches.
  *
- * What: segmentation (which consecutive prompts form one detour), plus the numbers
- *       that make pruning worth it: tokens each branch occupies and how many tokens
- *       it has been re-read so far.
+ * What: segmentation (which prompts form one detour, and which detours drifted off
+ *       other detours), plus the numbers that make pruning worth it: tokens each
+ *       branch occupies and how many tokens it has been re-read so far.
  * Why:  this is the "show" step. A user doesn't care that prompt #14 scored 0.81;
  *       they care that "prompts #14–#17, the CSS rabbit-hole, are eating 9k tokens
  *       per request". The tree is that answer, and each branch carries a stable id
@@ -15,8 +15,10 @@ import { ON_GOAL, type Relation, type Verdict } from "./judge.ts";
 import { HEURISTIC_BAR, overlap, topicWords, vocab } from "./signals.ts";
 import type { Compaction, Fork, Session, Turn } from "./transcript.ts";
 
+/** The three supported ways to prune; see snip.ts for what each does. */
 export type SnipRoute = "rewind" | "compact" | "handoff";
 
+/** One detour. Ids are b1, b2, … in order of appearance, so they stay stable when the map is rebuilt. */
 export interface Branch {
   id: string;
   /** Parent branch id; undefined when the branch leaves the trunk. */
@@ -43,6 +45,7 @@ export interface Branch {
   recommended: SnipRoute;
 }
 
+/** Everything the map and snip need, saved as JSON next to the map so snip can run later without re-detecting. */
 export interface DriftTree {
   sessionId: string;
   title?: string;

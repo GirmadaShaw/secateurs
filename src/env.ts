@@ -29,6 +29,7 @@ const KNOWN_KEYS = [
 ] as const;
 type Key = (typeof KNOWN_KEYS)[number];
 
+/** Effective settings. Read-only so nothing can flip the consent gate after loading. */
 export interface Config {
   /** True only when the user explicitly consented AND a key exists. Gate for all egress. */
   readonly jevEnabled: boolean;

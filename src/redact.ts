@@ -14,6 +14,7 @@
  */
 import { homedir, userInfo } from "node:os";
 
+/** Replacement text. Fixed and bracketed so it is obvious in maps and never mistaken for content. */
 export const MASK = "[REDACTED]";
 
 /**

@@ -31,21 +31,25 @@ import { audit, writePrivate } from "./store.ts";
  */
 export const JEV_ENDPOINT = "https://api.typesafe.ai/v1/systemone";
 
+/** One question sent to Jev: pick one of several criteria, or a yes/no probability ("noul"). */
 export type Question =
   | { type: "choice"; instructions: string; criteria: Record<string, string> }
   | { type: "noul"; instructions: string; criteria?: { true: string; false: string } };
 
+/** Jev's typed answer to one question; validated before use (see validateAnswers). */
 export type Answer =
   | { type: "choice"; choice: string; confidence: number; probabilities: Record<string, number> }
   | { type: "noul"; noul: number };
 
 export type Answers = Record<string, Answer>;
 
+/** Narrow interface so tests can inject a fake fetch and judge.ts never sees keys or HTTP. */
 export interface JevClient {
   /** Ask Jev the given questions about `state`. Throws JevError on failure (message already scrubbed). */
   decide(state: unknown, questions: Record<string, Question>, opts?: { sessionId?: string; timeoutMs?: number }): Promise<Answers>;
 }
 
+/** Every Jev failure. Its message is scrubbed of the API key before it is created. */
 export class JevError extends Error {}
 
 /** Rough token estimate (chars/4). Used to stay under Jev's 32k-per-question limit. */
@@ -139,6 +143,7 @@ export function createJevClient(cfg: Config, fetchImpl: typeof fetch = fetch): J
   };
 }
 
+/** Exponential backoff with jitter for 429/529, capped at 8s so a slow API can't hang the map. */
 function backoff(attempt: number): number {
   return Math.min(500 * 2 ** attempt, 8_000) + Math.floor(Math.random() * 250);
 }

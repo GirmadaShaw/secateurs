@@ -103,6 +103,7 @@ export function findProjectDir(cwd: string): string | undefined {
   return undefined;
 }
 
+/** A transcript on disk; mtime picks "latest", size is shown by `list`. */
 export interface SessionFile {
   id: string;
   path: string;
@@ -136,6 +137,7 @@ function readFirstCwd(file: string): string | undefined {
   }
 }
 
+/** Hooks and skills pass session ids in; only UUIDs may ever become part of a path. */
 export function isUuid(s: string): boolean {
   return UUID_RE.test(s);
 }
@@ -169,6 +171,7 @@ export function resolveSession(idOrLatest: string, cwd: string): SessionFile {
   throw new Error(`Session ${idOrLatest} not found.`);
 }
 
+/** A missing or unreadable folder means "no sessions", not a crash. */
 function safeReaddir(dir: string): string[] {
   try {
     return readdirSync(dir);

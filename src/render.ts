@@ -1,5 +1,5 @@
 /**
- * render.ts — draws the drift tree as a self-contained HTML page and as chat text.
+ * render.ts — draws the drift tree as a self-contained HTML page and a short chat summary.
  *
  * What: one static HTML file (no server, no external assets): the session is a straight
  *       line with one dot per prompt. Where context drifted, a branch peels off from the
@@ -112,8 +112,10 @@ const SCRIPT = `
 (function(){
 var d=JSON.parse(document.getElementById('data').textContent);
 var NS='http://www.w3.org/2000/svg';
+/* el/sv build HTML and SVG nodes; text always goes through textContent (never markup) */
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;}
 function sv(tag,attrs,cls){var e=document.createElementNS(NS,tag);for(var a in attrs)e.setAttribute(a,String(attrs[a]));if(cls)e.setAttribute('class',cls);return e;}
+/* 1234 -> 1.2k */
 function k(n){return n>=1000?(n/1000).toFixed(n>=10000?0:1)+'k':String(n);}
 function cut(s,n){s=String(s).replace(/\\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'\\u2026':s;}
 var root=document.getElementById('app'),docEl=document.documentElement;
@@ -123,6 +125,7 @@ var saved=null;try{saved=localStorage.getItem('secateurs-theme');}catch(e){}
 function setTheme(m){if(m==='auto')delete docEl.dataset.theme;else docEl.dataset.theme=m;try{localStorage.setItem('secateurs-theme',m);}catch(e){}
   [].forEach.call(document.querySelectorAll('.theme button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}
 
+/* header: title, one-line finding, goal, theme switch */
 var turns=d.turns,N=turns.length,byId={};d.branches.forEach(function(b){byId[b.id]=b;});
 var top=d.branches.filter(function(b){return !b.parent;});
 
@@ -142,6 +145,7 @@ var wrap=el('div','graph');root.appendChild(wrap);
 var tip=el('div','tip');tip.setAttribute('aria-hidden','true');wrap.appendChild(tip);
 var panel=el('section','sel-panel');panel.setAttribute('aria-live','polite');root.appendChild(panel);
 
+/* layout: trunk at TY, one lane per branch depth below it. GAP is recomputed in draw() to fill the width */
 var depthOf={};turns.forEach(function(t){depthOf[t.n]=t.branch?byId[t.branch].depth:0;});
 var maxD=0;d.branches.forEach(function(b){if(b.depth>maxD)maxD=b.depth;});
 var MINGAP=N>60?40:52,GAP=MINGAP,PAD=40,TY=46,LANE=72;
@@ -152,6 +156,7 @@ function Y(depth){return TY+depth*LANE;}
 function cls(depth){return depth===0?'t':String(Math.min(depth,3));}
 function where(t){var b=t.branch?byId[t.branch]:null;return b?(b.parent?'branch '+b.id+', off '+b.parent:'branch '+b.id):'on the goal';}
 
+/* draw (or redraw on resize) the whole graph. Order matters: lines, then dots, then labels on top */
 function draw(){
   if(svg)wrap.removeChild(svg);
   /* spread the dots over the available width (up to 120px apart); scroll sideways only when they can't fit */
@@ -160,10 +165,12 @@ function draw(){
   svg=sv('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,role:'group','aria-label':'Session graph. One dot per prompt; branches are detours from the goal.'});
   d.compactions.forEach(function(c){var x=X(c.beforeTurn)-GAP/2;svg.appendChild(sv('line',{x1:x,y1:6,x2:x,y2:H-6},'cm'));var t=sv('text',{x:x+5,y:H-8},'ct');t.textContent='compacted';svg.appendChild(t);});
   if(N>1)svg.appendChild(sv('line',{x1:X(1),y1:TY,x2:X(N),y2:TY},'trunk'));
+  /* each branch: a curve from its fork dot on the parent lane down to its first prompt, then straight to its last own prompt */
   d.branches.forEach(function(b){
     var c='ln c'+Math.min(b.depth,3),fy=Y(b.parent?byId[b.parent].depth:0),y=Y(b.depth),x0=X(b.forkFrom),x1=X(b.start),xl=X(b.own[b.own.length-1]);
     svg.appendChild(sv('path',{d:'M'+x0+' '+fy+' C'+(x0+GAP*0.6)+' '+fy+' '+(x1-GAP*0.6)+' '+y+' '+x1+' '+y+(xl>x1?' L'+xl+' '+y:'')},c));
   });
+  /* dots: a large invisible hit circle (easy to click), a focus ring, and the visible dot. Long sessions number every 5th dot */
   var every=N>40?5:1;
   turns.forEach(function(t){
     var dep=depthOf[t.n],x=X(t.n),y=Y(dep),b=t.branch?byId[t.branch]:null;
@@ -196,9 +203,11 @@ function draw(){
   wrap.appendChild(svg);
   if(sel&&dots[sel])dots[sel].classList.add('sel');
 }
+/* tooltip: kept inside the visible part of the scroll area */
 function showTip(t,x,y){tip.textContent='#'+t.n+' \\u00b7 '+where(t)+' \\u2014 '+cut(t.prompt,110);tip.style.left=Math.max(150,Math.min(x-wrap.scrollLeft,wrap.clientWidth-150))+'px';tip.style.top=(y-14)+'px';tip.classList.add('on');}
 function hideTip(){tip.classList.remove('on');}
 
+/* copy button: Clipboard API where allowed; on file:// pages it can be refused, so fall back to selecting the text */
 function copyBtn(text){
   var b=el('button','copy','Copy');b.type='button';b.setAttribute('aria-label','Copy '+text);
   b.addEventListener('click',function(){
@@ -210,6 +219,7 @@ function copyBtn(text){
 }
 function cmdRow(label,cmd){var r=el('div','cmd');r.appendChild(el('span',null,label));r.appendChild(el('code',null,cmd));r.appendChild(copyBtn(cmd));return r;}
 
+/* show one prompt: where it sits, its full text, and the snip commands that apply (branch, whole detour, this prompt) */
 function select(n,focus){
   if(dots[sel])dots[sel].classList.remove('sel');
   sel=n;var g=dots[n];g.classList.add('sel');if(focus)g.focus();
@@ -243,6 +253,7 @@ tb.appendChild(body);lw.appendChild(tb);det.appendChild(lw);root.appendChild(det
 root.appendChild(el('footer',null,'Detector: '+d.detector+' \\u00b7 '+d.generatedAt.slice(0,16).replace('T',' ')+' UTC \\u00b7 Secateurs never edits your transcripts.'));
 
 draw();
+/* redraw only when the width really changes: a redraw can toggle the scrollbar, which would otherwise re-trigger the observer forever */
 var lastW=wrap.clientWidth;var ro=new ResizeObserver(function(){if(wrap.clientWidth!==lastW){lastW=wrap.clientWidth;draw();}});ro.observe(wrap);
 select(d.branches.length?d.branches[0].start:N);
 })();
@@ -275,7 +286,7 @@ export function renderHtml(tree: DriftTree): string {
 }
 
 /**
- * Compact text tree for the chat, so the user sees the result without opening a browser.
+ * Short text summary for the chat (branches indented by depth), so the result is visible without a browser.
  * Why short: this text lands in Claude's context too; it must stay small.
  */
 export function renderText(tree: DriftTree): string {

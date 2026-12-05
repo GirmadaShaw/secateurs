@@ -1,9 +1,9 @@
 /**
  * signals.ts — cheap, fully-local drift signals.
  *
- * What: per-turn structural evidence of drift — word overlap with the session goal,
- *       overlap of touched files with the trunk so far, git-branch / folder switches,
- *       and "correction" phrasing.
+ * What: per-turn evidence of drift: word overlap with the goal, a topic shift away from
+ *       everything said on the trunk, files outside the trunk, git-branch / folder
+ *       switches, tangent cues ("btw") and corrections ("no, revert that").
  * Why:  two jobs.
  *       1. Fallback detector when Jev is disabled (no key or no consent) so the plugin
  *          is useful with zero network access.
@@ -14,6 +14,7 @@
  */
 import type { Turn } from "./transcript.ts";
 
+/** Cheap per-prompt evidence. Also shown on the map so users can see why a prompt was flagged. */
 export interface Signals {
   /** 0..1 lexical overlap between this prompt and the goal (goal + recent trunk prompts). */
   goalOverlap: number;
@@ -34,6 +35,7 @@ export interface Signals {
   topicShift: boolean;
 }
 
+/** Words that carry no topic. Shared stop-words must not make two prompts look related. */
 const STOP = new Set(
   (
     "a an the and or but if then else to of in on for with at by from is are was were be been it this that these those i you we they me my our your can could should would will just please also now ok okay so do does did make use using get add fix need want lets let s like how what why when where which there here into out up about all any some more most very " +
@@ -53,8 +55,11 @@ const GENERIC = new Set(
   ),
 );
 
+/** The user pushing back on the last answer: that is steering back to the goal, never drift. */
 const CORRECTION = /\b(no[,.! ]|nope|wrong|that'?s not|revert|undo|go back|roll ?back|didn'?t work|doesn'?t work|still (?:failing|broken|not)|try again|instead)\b/i;
+/** Phrases people use when they knowingly change subject. */
 const TANGENT = /\b(unrelated|side ?note|quick question|by the way|btw|random(?:ly)?|off[- ]topic|different (?:thing|topic|question)|also,? can you|separately|new task|another thing)\b/i;
+/** "okay, now tell me…": common at the start of tangents but also of normal follow-ups, so it only nudges the score. */
 const SOFT = /^\s*(?:ok(?:ay)?|alright|cool|great|thanks|now)\b[\s,.!]*(?:now\b[\s,]*)?(?:tell me|what|who|whats|what's|explain|do\b|give me)/i;
 /** A slash command like `/deep-research` names a tool, not a topic. Paths (`/src/x`) are kept. */
 const SLASH_CMD = /(^|\s)\/[a-z][\w:-]*(?=[\s.,;!?]|$)/gi;

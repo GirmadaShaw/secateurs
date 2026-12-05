@@ -68,6 +68,7 @@ function applyDataFlag(v: string | true | undefined): void {
   process.env.CLAUDE_PLUGIN_DATA = v;
 }
 
+/** Session to act on: --session, else the first positional, else the newest session in this folder. */
 function sessionFlag(a: Args): string {
   const v = typeof a.flags.session === "string" ? a.flags.session : (a.pos[0] ?? "latest");
   return v.includes("${") ? "latest" : v; // unsubstituted placeholder → latest
@@ -75,6 +76,7 @@ function sessionFlag(a: Args): string {
 
 const out = (s: string) => process.stdout.write(s.endsWith("\n") ? s : s + "\n");
 
+/** Route a sub-command. Returns the process exit code. */
 async function main(argv: string[]): Promise<number> {
   const a = parseArgs(argv);
   applyDataFlag(a.flags.data);
@@ -207,6 +209,7 @@ function cmdSetup(): number {
   return 0;
 }
 
+/** Recent sessions for this folder, so the user can pick an id for /secateurs:map <id>. */
 function cmdList(cwd: string): number {
   const dir = findProjectDir(cwd);
   const files = dir ? listSessionFiles(dir).slice(0, 15) : [];

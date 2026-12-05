@@ -19,6 +19,7 @@ import { join, resolve } from "node:path";
 import { dataDir } from "./paths.ts";
 import { writePrivate } from "./store.ts";
 
+/** What a hook may inject, and the context it is valid for. Every field is covered by the MAC. */
 export interface Envelope {
   purpose: "handoff" | "steer";
   cwd: string;
@@ -43,12 +44,14 @@ export function normCwd(cwd: string): string {
   return process.platform === "win32" ? r.toLowerCase() : r;
 }
 
+/** HMAC over the envelope's fields in a fixed order, so the signature is stable. */
 function mac(e: Envelope): string {
   // Canonical field order → stable signature.
   const canon = JSON.stringify([e.purpose, normCwd(e.cwd), e.sessionId ?? "", e.expiresAt, e.body]);
   return createHmac("sha256", key()).update(canon).digest("hex");
 }
 
+/** Sign and write an envelope that expires after `ttlMs` (default 24h). */
 export function writeSigned(file: string, e: Omit<Envelope, "expiresAt">, ttlMs = TTL_MS): void {
   const env: Envelope = { ...e, expiresAt: Date.now() + ttlMs };
   writePrivate(file, JSON.stringify({ ...env, mac: mac(env) }));

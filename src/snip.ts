@@ -80,9 +80,6 @@ export function findTarget(tree: DriftTree, id: string): Branch {
   throw new Error(`Use a branch id like "b1" or a prompt id like "p7".`);
 }
 
-/** Back-compat name used by older callers. */
-export const findBranch = findTarget;
-
 /**
  * Perform a snip. Returns the message to show the user.
  * The compact/handoff routes write signed files; rewind writes nothing.
